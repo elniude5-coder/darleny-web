@@ -49,7 +49,10 @@ function dayList(){
   return out;
 }
 const key = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-let BUSY=[]; // horarios ocupados {date,time,mins}, de la agenda
+let BUSY=[];
+// La barra de abajo se esconde cuando el panel "Tu cita" ya está en pantalla, para no tapar sus botones
+let PANEL_VISIBLE=false;
+if(/^deploy-preview-|--/.test(location.hostname)) document.documentElement.classList.add("preview"); // horarios ocupados {date,time,mins}, de la agenda
 const toMin = t => {const [h,m]=t.split(":").map(Number);return h*60+m};
 const hh = n => String(n).padStart(2,"0");
 // Horario semanal y horas bloqueadas; el servidor manda el que Darleny tenga guardado
@@ -90,7 +93,7 @@ function renderPanel(){
   $("tRest").textContent = (variable&&total-dep.amt>0?"Desde ":"")+money(total-dep.amt);
   $("tRule").textContent = items.length ? dep.rule + (variable?" El total final puede variar según el trabajo; el depósito se calcula sobre el precio base.":"") : "El depósito se calcula según la política de reservas.";
   $("go").disabled = !(items.length && state.day && state.time);
-  $("bar").hidden = !items.length;
+  $("bar").hidden = !items.length || PANEL_VISIBLE;
   $("barTxt").textContent = `${items.length} servicio${items.length>1?"s":""} · ${money(total)}`;
 }
 
@@ -115,7 +118,11 @@ document.addEventListener("click",e=>{
   }
   if(b.dataset.day){state.day=b.dataset.day;renderPanel();return}
   if(b.dataset.time){state.time=b.dataset.time;renderPanel();return}
-  if(b.id==="barBtn"){$("panel").scrollIntoView({behavior:"smooth"});return}
+  if(b.id==="barBtn"){ // Lleva al paso que falta: día, hora o datos
+    const target=!state.day?$("days"):!state.time?$("slots"):$("datosStep");
+    target.closest(".step").scrollIntoView({behavior:"smooth",block:"start"});
+    if(state.day&&state.time) setTimeout(()=>$("fName").focus({preventScroll:true}),500);
+    return}
   if(b.id==="go"){ reservar(b); return; }
   if(b.id==="copy"){
     const txt=$("msg").textContent;
@@ -124,6 +131,7 @@ document.addEventListener("click",e=>{
 });
 
 renderTabs(); renderMenu(true); renderPanel();
+if("IntersectionObserver" in window) new IntersectionObserver(([e])=>{PANEL_VISIBLE=e.isIntersecting;renderPanel()},{threshold:0}).observe($("go"));
 const DIAS=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
 function renderHours(){
   $("hoursList").innerHTML=[1,2,3,4,5,6,0].map(d=>{const h=HORARIO.semana[d];
