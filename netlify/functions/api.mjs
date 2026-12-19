@@ -1,8 +1,8 @@
-// API de Darleny Aesthetic Studio: reservas, agenda privada y galería de trabajos.
+// API de Serenza Studio: reservas, agenda privada y galería de trabajos.
 // Datos guardados en Netlify Blobs. La agenda y la galería piden la contraseña ADMIN_PASSWORD.
 import { getStore } from "@netlify/blobs";
 import { createHash, timingSafeEqual, randomUUID } from "node:crypto";
-import { CONFIG, SVC, deposit } from "../../public/datos.mjs";
+import { CONFIG, SVC, deposit, feriadosEntre } from "../../public/datos.mjs";
 
 export const config = { path: "/api/*" };
 
@@ -50,17 +50,25 @@ const pad = (n) => String(n).padStart(2, "0");
 const DEFAULT_SEMANA = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, CONFIG.open[d] ? [pad(CONFIG.open[d][0]) + ":00", pad(CONFIG.open[d][1]) + ":00"] : null]));
 async function readHorario() {
   const r = await datos().getWithMetadata("horario", { type: "json" });
-  return { semana: r?.data?.semana || DEFAULT_SEMANA, bloqueos: r?.data?.bloqueos || [], etag: r?.etag || null };
+  return { semana: r?.data?.semana || DEFAULT_SEMANA, bloqueos: r?.data?.bloqueos || [], abiertos: r?.data?.abiertos || [], etag: r?.etag || null };
 }
 async function updateHorario(fn) {
   for (let i = 0; i < 5; i++) {
-    const { semana, bloqueos, etag } = await readHorario();
-    const out = fn({ semana, bloqueos });
+    const { semana, bloqueos, abiertos, etag } = await readHorario();
+    const out = fn({ semana, bloqueos, abiertos });
     if (out.error) return out;
-    const res = await datos().setJSON("horario", { semana: out.semana, bloqueos: out.bloqueos }, etag ? { onlyIfMatch: etag } : { onlyIfNew: true });
+    const res = await datos().setJSON("horario", { semana: out.semana, bloqueos: out.bloqueos, abiertos: out.abiertos || [] }, etag ? { onlyIfMatch: etag } : { onlyIfNew: true });
     if (res.modified) return out;
   }
   return { error: [503, "Hay muchos cambios al mismo tiempo. Vuelve a intentarlo."] };
+}
+// Feriados: bloqueados salvo que Darleny los abra (lista "abiertos")
+const addDays = (date, n) => new Date(Date.parse(date + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const feriadosCerrados = (h, desde, hasta) => feriadosEntre(desde, hasta).filter((f) => !h.abiertos.includes(f.date));
+// Servicios que Darleny marcó como no disponibles
+async function readOff() {
+  const r = await datos().get("servicios", { type: "json" });
+  return Array.isArray(r?.off) ? r.off.filter((id) => SVC[id]) : [];
 }
 const isTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t || "");
 const isDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "") && !isNaN(Date.parse(d + "T00:00:00Z"));
@@ -76,10 +84,11 @@ function isAdmin(req) {
 }
 
 // Valida servicios, fecha y hora contra el menú y el horario del estudio
-function checkBooking(b, { admin, horario }) {
+function checkBooking(b, { admin, horario, off = [] }) {
   const services = Array.isArray(b.services) ? [...new Set(b.services.map(String))] : [];
   const items = services.map((id) => SVC[id]).filter(Boolean);
   if (!admin && (!items.length || items.length !== services.length)) return { error: "Elige al menos un servicio del menú." };
+  if (!admin && items.some((s) => off.includes(s.id))) return { error: "Uno de esos servicios no está disponible por ahora. Quítalo y vuelve a intentarlo." };
   if (items.some((s) => s.price == null)) return { error: "Ese servicio necesita valoración previa. Escríbenos por WhatsApp." };
   if (services.includes("g5") && !services.some((x) => ["g1", "g2", "g3", "g4"].includes(x))) return { error: "El diseño personalizado va junto a una aplicación de grupitos." };
   const name = clean(b.name, 60), phone = clean(b.phone, 20);
@@ -91,10 +100,12 @@ function checkBooking(b, { admin, horario }) {
   if (!admin) {
     const day = new Date(b.date + "T12:00:00Z").getUTCDay(), h = horario.semana[day], m = toMin(b.time), now = nowDR();
     if (!h) return { error: "Ese día el estudio está cerrado." };
+    const fer = feriadosCerrados(horario, b.date, b.date)[0];
+    if (fer) return { error: `Ese día es feriado (${fer.nombre}) y el estudio está cerrado.` };
     const [o, c] = [toMin(h[0]), toMin(h[1])];
     if ((m - o) % 30 || m < o || m + mins > c) return { error: "Esa hora está fuera del horario para estos servicios." };
     if (horario.bloqueos.some((x) => { const [f, t] = blockRange(x); return x.date === b.date && m < t && f < m + mins; }))
-      return { error: "Darleny no está disponible a esa hora. Elige otra, por favor." };
+      return { error: "No hay disponibilidad a esa hora. Elige otra, por favor." };
     const startMs = Date.parse(b.date + "T00:00:00Z") + m * 60e3;
     if (startMs < now.ms + 2 * 3600e3) return { error: "Las citas se reservan con al menos 2 horas de anticipación." };
     if (startMs > now.ms + CONFIG.daysAhead * 864e5) return { error: `Solo se puede reservar hasta ${CONFIG.daysAhead} días antes.` };
@@ -119,7 +130,8 @@ export default async (req) => {
       return json(items.filter((x) => ACTIVE.includes(x.status) && x.date >= today).map(({ date, time, mins }) => ({ date, time, mins })));
     }
     if (a === "reservar" && M === "POST") {
-      const r = checkBooking(await readBody(req), { admin: false, horario: await readHorario() });
+      const [horario, off] = await Promise.all([readHorario(), readOff()]);
+      const r = checkBooking(await readBody(req), { admin: false, horario, off });
       if (r.error) return fail(400, r.error);
       const cita = { id: randomUUID().slice(0, 8), ...r.cita, status: "pendiente", origen: "web", created: new Date().toISOString() };
       const out = await updateList("citas", (items) => {
@@ -135,8 +147,9 @@ export default async (req) => {
     }
     if (a === "galeria" && M === "GET") return json((await readList("galeria")).items);
     if (a === "horario" && M === "GET") {
-      const { semana, bloqueos } = await readHorario(), today = nowDR().date;
-      return json({ semana, bloqueos: bloqueos.filter((x) => x.date >= today).map(({ date, from, to }) => ({ date, from, to })) });
+      const [h, off] = await Promise.all([readHorario(), readOff()]), today = nowDR().date;
+      return json({ semana: h.semana, bloqueos: h.bloqueos.filter((x) => x.date >= today).map(({ date, from, to }) => ({ date, from, to })),
+        feriados: feriadosCerrados(h, today, addDays(today, CONFIG.daysAhead + 2)), off });
     }
     if (a === "foto" && b && M === "GET") {
       const r = await fotos().getWithMetadata(b, { type: "arrayBuffer" });
@@ -176,7 +189,11 @@ export default async (req) => {
       }
 
       if (b === "horario") {
-        if (M === "GET") { const { semana, bloqueos } = await readHorario(); return json({ semana, bloqueos: bloqueos.filter((x) => x.date >= nowDR().date) }); }
+        if (M === "GET") {
+          const [h, off] = await Promise.all([readHorario(), readOff()]), today = nowDR().date;
+          const feriados = feriadosEntre(today, addDays(today, 365)).map((f) => ({ ...f, abierto: h.abiertos.includes(f.date) }));
+          return json({ semana: h.semana, bloqueos: h.bloqueos.filter((x) => x.date >= today), feriados, off });
+        }
         if (M === "PUT") {
           const body = await readBody(req), semana = {};
           for (const d of [0, 1, 2, 3, 4, 5, 6]) {
@@ -188,6 +205,21 @@ export default async (req) => {
           const out = await updateHorario((h) => ({ ...h, semana }));
           return out.error ? fail(...out.error) : json({ ok: true });
         }
+      }
+      // Abrir o volver a cerrar un feriado: PUT /api/admin/feriados/AAAA-MM-DD {abierto:true|false}
+      if (b === "feriados" && c && M === "PUT") {
+        if (!isDate(c) || !feriadosEntre(c, c).length) return fail(400, "Ese día no es feriado.");
+        const { abierto } = await readBody(req), today = nowDR().date;
+        const out = await updateHorario((h) => ({ ...h, abiertos: [...new Set([...h.abiertos.filter((d) => d >= today && d !== c), ...(abierto ? [c] : [])])] }));
+        return out.error ? fail(...out.error) : json({ ok: true });
+      }
+      // Servicios disponibles: PUT /api/admin/servicios {off:[ids]}
+      if (b === "servicios" && M === "PUT") {
+        const body = await readBody(req);
+        const off = Array.isArray(body.off) ? [...new Set(body.off.map(String))].filter((id) => SVC[id]) : null;
+        if (!off) return fail(400, "Lista de servicios no válida.");
+        await datos().setJSON("servicios", { off });
+        return json({ ok: true, off });
       }
       if (b === "bloqueos") {
         if (M === "POST" && !c) {

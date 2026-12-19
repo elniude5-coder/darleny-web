@@ -1,4 +1,4 @@
-// Datos del estudio: los usa la página y también el servidor (netlify/functions/api.mjs).
+// Datos de Serenza Studio: los usa la página y también el servidor (netlify/functions/api.mjs).
 // ===== Configuración (ajustar con los datos reales) =====
 export const CONFIG = {
   whatsapp: "18293433772",      // 829-343-3772, en formato internacional sin "+"
@@ -9,13 +9,13 @@ export const CONFIG = {
     { banco: "Banreservas", tipo: "Ahorro", cuenta: "9604558148" },
     { banco: "BHD", tipo: "Ahorro", cuenta: "33485800017" },
   ],
-  titular: { nombre: "Darleny Alondra González Meléndez", cedula: "40219724396" }
+  titular: { nombre: "Darleny Alondra González Meléndez" }
 };
 
 // [id, nombre, detalle, precio, precioMax, "desde", minutos]
 // Texto de las cuentas para mensajes de WhatsApp
 export const bankText = () => CONFIG.bancos.map(b => `${b.banco} (${b.tipo}): ${b.cuenta}`).join("\n") +
-  `\nTitular: ${CONFIG.titular.nombre} · Cédula ${CONFIG.titular.cedula}\nSi pagas desde otro banco, elige "Pago al Instante".`;
+  `\nTitular: ${CONFIG.titular.nombre}\nSi pagas desde otro banco, elige "Pago al Instante".`;
 
 export const MENU = [
  {id:"cejas", t:"Diseño y cuidado de cejas", intro:"Diseño, definición y color para realzar tu mirada.", groups:[
@@ -35,9 +35,9 @@ export const MENU = [
  ]},
  {id:"micro", t:"Micropigmentación de cejas", intro:"Powder Brows, efecto polvo: técnica que define y aporta color a las cejas mediante un sombreado degradado, personalizado según tus facciones y el resultado deseado.", groups:[
   ["Powder Brows",[
-   ["m1","Sesión inicial","No incluye el retoque",6500,0,0,150],
-   ["m2","Retoque de perfeccionamiento","4 a 6 semanas después de la sesión inicial",2000,0,0,90],
-   ["m3","Retoque de color posterior","",3000,0,1,120],
+   ["m1","Sesión inicial","No incluye el retoque",7500,0,0,150],
+   ["m2","Retoque de perfeccionamiento","4 a 6 semanas después de la sesión inicial",2500,0,0,90],
+   ["m3","Retoque de color posterior","",4000,0,1,120],
    ["m4","Corrección de trabajos anteriores","Requiere valoración previa por WhatsApp",null,0,0,180]]]
  ], note:["La sesión inicial no incluye el retoque.","El retoque de perfeccionamiento se realiza después de la cicatrización inicial.","Los trabajos realizados por otra profesional requieren valoración previa.","Las correcciones de pigmento y las asimetrías marcadas pueden tener un costo diferente.","Los resultados y la duración varían según el tipo de piel, la cicatrización y los cuidados posteriores."]},
  {id:"grupitos", t:"Grupitos de pestañas", intro:"Un toque de volumen para realzar tu mirada por un período más corto, ideal si buscas una mirada más definida sin optar por extensiones pelo a pelo.", groups:[
@@ -92,3 +92,46 @@ export function deposit(total){
   return {amt:total, label:"Pago completo por adelantado", rule:"Servicios de RD$500 o menos: pago completo por adelantado."};
 }
 
+
+// ===== Días feriados de República Dominicana =====
+// Se bloquean solos para reservas, a menos que Darleny abra ese día desde su acceso.
+// Ley 139-97: los feriados movibles que caen martes o miércoles pasan al lunes anterior,
+// y los de jueves o viernes al lunes siguiente. El Ministerio de Trabajo publica el calendario
+// cada año; si un año sale distinto, se corrige en FERIADOS_FIJOS.
+const FERIADOS_FIJOS = {
+  2026: { "2026-01-01":"Año Nuevo","2026-01-05":"Día de Reyes","2026-01-21":"Día de la Altagracia","2026-01-26":"Día de Duarte",
+    "2026-02-27":"Día de la Independencia","2026-04-03":"Viernes Santo","2026-05-04":"Día del Trabajo","2026-06-04":"Corpus Christi",
+    "2026-08-16":"Día de la Restauración","2026-09-24":"Día de las Mercedes","2026-11-09":"Día de la Constitución","2026-12-25":"Navidad" },
+  2027: { "2027-01-01":"Año Nuevo","2027-01-04":"Día de Reyes","2027-01-21":"Día de la Altagracia","2027-01-25":"Día de Duarte",
+    "2027-02-27":"Día de la Independencia","2027-03-26":"Viernes Santo","2027-05-01":"Día del Trabajo","2027-05-27":"Corpus Christi",
+    "2027-08-16":"Día de la Restauración","2027-09-24":"Día de las Mercedes","2027-11-06":"Día de la Constitución","2027-12-25":"Navidad" },
+};
+const iso = (d) => d.toISOString().slice(0, 10);
+function pascua(y) { // Domingo de Resurrección (algoritmo de Meeus)
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+    h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+    mes=Math.floor((h+l-7*m+114)/31),dia=((h+l-7*m+114)%31)+1;
+  return new Date(Date.UTC(y, mes-1, dia));
+}
+export function feriadosDelAno(y) {
+  if (FERIADOS_FIJOS[y]) return FERIADOS_FIJOS[y];
+  const out = {}, add = (d, n) => { out[iso(d)] = n; };
+  const fecha = (m, d) => new Date(Date.UTC(y, m - 1, d));
+  const mover = (d) => { const w = d.getUTCDay(), shift = w === 2 ? -1 : w === 3 ? -2 : w === 4 ? 4 : w === 5 ? 3 : 0;
+    return new Date(d.getTime() + shift * 864e5); };
+  const p = pascua(y);
+  add(fecha(1, 1), "Año Nuevo"); add(mover(fecha(1, 6)), "Día de Reyes"); add(fecha(1, 21), "Día de la Altagracia");
+  add(mover(fecha(1, 26)), "Día de Duarte"); add(fecha(2, 27), "Día de la Independencia");
+  add(new Date(p.getTime() - 2 * 864e5), "Viernes Santo"); add(mover(fecha(5, 1)), "Día del Trabajo");
+  add(new Date(p.getTime() + 60 * 864e5), "Corpus Christi");
+  add(y % 4 === 0 ? fecha(8, 16) : mover(fecha(8, 16)), "Día de la Restauración"); // año de toma de posesión: no se mueve
+  add(fecha(9, 24), "Día de las Mercedes"); add(mover(fecha(11, 6)), "Día de la Constitución"); add(fecha(12, 25), "Navidad");
+  return out;
+}
+// Feriados entre dos fechas "AAAA-MM-DD", como [{date, nombre}]
+export function feriadosEntre(desde, hasta) {
+  const out = [];
+  for (let y = +desde.slice(0, 4); y <= +hasta.slice(0, 4); y++)
+    for (const [date, nombre] of Object.entries(feriadosDelAno(y))) if (date >= desde && date <= hasta) out.push({ date, nombre });
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}

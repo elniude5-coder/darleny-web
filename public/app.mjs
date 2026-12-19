@@ -2,23 +2,34 @@ import { CONFIG, MENU, SVC, deposit, bankText } from "./datos.mjs";
 const money = n => "RD$" + n.toLocaleString("en-US");
 const priceLabel = s => s.price==null ? "Sujeto a valoración" : (s.from?"Desde ":"") + money(s.price) + (s.max? "–"+money(s.max).replace("RD$",""):"");
 
-const state = { sel:[], day:null, time:null, cat:"all" };
+const state = { sel:[], day:null, time:null, cat:MENU[0].id };
 const $ = id => document.getElementById(id);
+// Servicios que Darleny marcó como no disponibles y feriados cerrados (los manda el servidor)
+let OFF=new Set(), FERIADOS={};
 
+// Categorías como tarjetas: nombre corto, cantidad de servicios y precio desde
+const CAT_UI={cejas:["✦","Cejas"],micro:["◈","Micro\u00ADpigmentación"],grupitos:["❋","Grupitos"],lash:["✧","Pestañas"],cera:["❀","Depilación"]};
 function renderTabs(){
-  const t=[["all","Todo"],...MENU.map(c=>[c.id,c.t.replace("Diseño y cuidado de ","").replace(" de cejas","").replace("Lifting y extensiones de pestañas","Pestañas")])];
-  $("tabs").innerHTML = t.map(([id,l])=>`<button class="tab" data-cat="${id}" aria-pressed="${state.cat===id}">${l.charAt(0).toUpperCase()+l.slice(1)}</button>`).join("");
+  $("tabs").innerHTML = MENU.map(c=>{
+    const list=c.groups.flatMap(([,l])=>l.map(r=>SVC[r[0]])), avail=list.filter(s=>!OFF.has(s.id));
+    const min=Math.min(...avail.filter(s=>s.price!=null).map(s=>s.price));
+    const [ic,name]=CAT_UI[c.id]||["✦",c.t];
+    return `<button class="catCard ${avail.length?"":"off"}" data-cat="${c.id}" aria-pressed="${state.cat===c.id}">
+      <span class="ic" aria-hidden="true">${ic}</span><span class="ct">${name}</span>
+      <span class="cs">${avail.length?`${avail.length} servicio${avail.length>1?"s":""}${isFinite(min)?` · desde ${money(min)}`:""}`:"No disponible por ahora"}</span></button>`}).join("");
 }
-function renderMenu(){
-  $("menu").innerHTML = MENU.filter(c=>state.cat==="all"||state.cat===c.id).map(c=>`
+function renderMenu(animate){
+  let i=0; const I=()=>` style="--i:${Math.min(i++,18)}"`;
+  $("menu").classList.toggle("anim",!!animate);
+  $("menu").innerHTML = MENU.filter(c=>state.cat===c.id).map(c=>`
    <section class="cat" id="cat-${c.id}">
-    <h2>${c.t}</h2><p class="intro">${c.intro}</p>
-    ${c.groups.map(([g,list])=>`<h3>${g}</h3>`+list.map(r=>{const s=SVC[r[0]];const on=state.sel.includes(s.id);
-      const dis = s.price==null || (s.id==="g5" && !state.sel.some(x=>["g1","g2","g3","g4"].includes(x)));
-      return `<div class="svc"><div><div class="n">${s.name}</div>${s.detail?`<div class="d">${s.detail}</div>`:""}</div>
-       <div class="p">${priceLabel(s)}${s.min?`<small>~${fmtDur(s.min)}</small>`:""}</div>
+    <h2${I()}>${c.t}</h2><p class="intro"${I()}>${c.intro}</p>
+    ${c.groups.map(([g,list])=>`<h3${I()}>${g}</h3>`+list.map(r=>{const s=SVC[r[0]];const on=state.sel.includes(s.id), off=OFF.has(s.id);
+      const dis = off || s.price==null || (s.id==="g5" && !state.sel.some(x=>["g1","g2","g3","g4"].includes(x)));
+      return `<div class="svc${off?" off":""}"${I()}><div><div class="n">${s.name}</div>${s.detail?`<div class="d">${s.detail}</div>`:""}</div>
+       <div class="p">${off?`<span class="offTag">No disponible</span>`:priceLabel(s)+(s.min?`<small>~${fmtDur(s.min)}</small>`:"")}</div>
        <button class="add" data-id="${s.id}" aria-pressed="${on}" aria-label="${on?"Quitar":"Agregar"} ${s.name}" ${dis&&!on?"disabled":""}>${on?"✓":"+"}</button></div>`}).join("")).join("")}
-    ${c.note?`<div class="note"><strong>Condiciones</strong><ul>${c.note.map(n=>`<li>${n}</li>`).join("")}</ul></div>`:""}
+    ${c.note?`<div class="note"${I()}><strong>Condiciones</strong><ul>${c.note.map(n=>`<li>${n}</li>`).join("")}</ul></div>`:""}
    </section>`).join("");
 }
 const fmtDur = m => m>=60 ? `${Math.floor(m/60)} h${m%60?" "+m%60+" min":""}` : `${m} min`;
@@ -38,14 +49,17 @@ function dayList(){
   return out;
 }
 const key = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-let BUSY=[]; // horarios ocupados {date,time,mins}, de la agenda
+let BUSY=[];
+// La barra de abajo se esconde cuando el panel "Tu cita" ya está en pantalla, para no tapar sus botones
+let PANEL_VISIBLE=false;
+if(/^deploy-preview-|--/.test(location.hostname)) document.documentElement.classList.add("preview"); // horarios ocupados {date,time,mins}, de la agenda
 const toMin = t => {const [h,m]=t.split(":").map(Number);return h*60+m};
 const hh = n => String(n).padStart(2,"0");
 // Horario semanal y horas bloqueadas; el servidor manda el que Darleny tenga guardado
 let HORARIO={semana:Object.fromEntries([0,1,2,3,4,5,6].map(d=>[d,CONFIG.open[d]?[hh(CONFIG.open[d][0])+":00",hh(CONFIG.open[d][1])+":00"]:null])),bloqueos:[]};
 const blockRange = b => [b.from?toMin(b.from):0, b.to?toMin(b.to):1440];
 function slotsFor(date, mins){
-  const h=HORARIO.semana[date.getDay()]; if(!h) return [];
+  const h=HORARIO.semana[date.getDay()]; if(!h||FERIADOS[key(date)]) return [];
   const out=[], now=new Date(), need=Math.max(mins,30), dk=key(date);
   const blocks=HORARIO.bloqueos.filter(b=>b.date===dk).map(blockRange);
   for(let m=toMin(h[0]);m+need<=toMin(h[1]);m+=30){
@@ -62,8 +76,9 @@ function renderPanel(){
   $("picked").innerHTML = items.length ? items.map(s=>`<li><span>${s.name}</span><span class="num">${priceLabel(s)}<button class="rm" data-id="${s.id}" aria-label="Quitar ${s.name}">×</button></span></li>`).join("")
     : `<li class="empty">Agrega servicios desde el menú con el botón +.</li>`;
   const days=dayList();
-  $("days").innerHTML = days.map(d=>{const closed=!HORARIO.semana[d.getDay()]||!slotsFor(d,mins).some(s=>!s.past&&!s.taken);
-    return `<button class="day" data-day="${key(d)}" aria-pressed="${state.day===key(d)}" ${closed?"disabled":""}>${DAYN[d.getDay()]}<b>${d.getDate()}</b>${MON[d.getMonth()]}</button>`}).join("");
+  if(state.day&&FERIADOS[state.day]){state.day=null;state.time=null}
+  $("days").innerHTML = days.map(d=>{const fer=FERIADOS[key(d)], closed=!HORARIO.semana[d.getDay()]||!slotsFor(d,mins).some(s=>!s.past&&!s.taken);
+    return `<button class="day" data-day="${key(d)}" aria-pressed="${state.day===key(d)}" ${closed?"disabled":""} ${fer?`title="Feriado: ${fer}"`:""}>${DAYN[d.getDay()]}<b>${d.getDate()}</b>${fer?"<small>Feriado</small>":MON[d.getMonth()]}</button>`}).join("");
   const day=days.find(d=>key(d)===state.day);
   if(!items.length){$("slots").innerHTML=`<p class="empty" style="grid-column:1/-1">Primero elige un servicio.</p>`}
   else if(!day){$("slots").innerHTML=`<p class="empty" style="grid-column:1/-1">Elige un día.</p>`}
@@ -78,7 +93,7 @@ function renderPanel(){
   $("tRest").textContent = (variable&&total-dep.amt>0?"Desde ":"")+money(total-dep.amt);
   $("tRule").textContent = items.length ? dep.rule + (variable?" El total final puede variar según el trabajo; el depósito se calcula sobre el precio base.":"") : "El depósito se calcula según la política de reservas.";
   $("go").disabled = !(items.length && state.day && state.time);
-  $("bar").hidden = !items.length;
+  $("bar").hidden = !items.length || PANEL_VISIBLE;
   $("barTxt").textContent = `${items.length} servicio${items.length>1?"s":""} · ${money(total)}`;
 }
 
@@ -86,14 +101,15 @@ function buildMsg(id){
   const {items,total,mins,variable}=totals(), dep=deposit(total);
   const d=new Date(state.day+"T12:00:00");
   const fecha=`${["domingo","lunes","martes","miércoles","jueves","viernes","sábado"][d.getDay()]} ${d.getDate()} de ${["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][d.getMonth()]}`;
-  return `Hola Darleny Aesthetic Studio, acabo de reservar una cita en la web:\n\n`+
+  return `Hola Serenza Studio, acabo de reservar una cita en la web:\n\n`+
    items.map(s=>`• ${s.name} (${priceLabel(s)})`).join("\n")+
    `\n\nFecha: ${fecha}\nHora: ${to12(state.time)}\nDuración estimada: ${fmtDur(mins)}\n\nTotal: ${variable?"desde ":""}${money(total)}\n${dep.label}: ${money(dep.amt)}\nRestante el día de la cita: ${money(total-dep.amt)}\n\nNombre: ${$("fName").value.trim()}\nWhatsApp: ${$("fPhone").value.trim()}\nCódigo de reserva: ${id}\n\nTe envío el comprobante del depósito. He leído la política de reservas y sé que hay 10 minutos de tolerancia.`;
 }
 
 document.addEventListener("click",e=>{
   const b=e.target.closest("button"); if(!b) return;
-  if(b.dataset.cat){state.cat=b.dataset.cat;renderTabs();renderMenu();return}
+  if(b.dataset.cat){if(state.cat!==b.dataset.cat){state.cat=b.dataset.cat;renderTabs();renderMenu(true);
+    const m=$("menu"); if(m.getBoundingClientRect().top<0) m.scrollIntoView({behavior:"smooth",block:"start"})}return}
   if(b.classList.contains("add")||b.classList.contains("rm")){
     const id=b.dataset.id, i=state.sel.indexOf(id);
     if(i>=0) state.sel.splice(i,1); else state.sel.push(id);
@@ -102,7 +118,11 @@ document.addEventListener("click",e=>{
   }
   if(b.dataset.day){state.day=b.dataset.day;renderPanel();return}
   if(b.dataset.time){state.time=b.dataset.time;renderPanel();return}
-  if(b.id==="barBtn"){$("panel").scrollIntoView({behavior:"smooth"});return}
+  if(b.id==="barBtn"){ // Lleva al paso que falta: día, hora o datos
+    const target=!state.day?$("days"):!state.time?$("slots"):$("datosStep");
+    target.closest(".step").scrollIntoView({behavior:"smooth",block:"start"});
+    if(state.day&&state.time) setTimeout(()=>$("fName").focus({preventScroll:true}),500);
+    return}
   if(b.id==="go"){ reservar(b); return; }
   if(b.id==="copy"){
     const txt=$("msg").textContent;
@@ -110,7 +130,8 @@ document.addEventListener("click",e=>{
   }
 });
 
-renderTabs(); renderMenu(); renderPanel();
+renderTabs(); renderMenu(true); renderPanel();
+if("IntersectionObserver" in window) new IntersectionObserver(([e])=>{PANEL_VISIBLE=e.isIntersecting;renderPanel()},{threshold:0}).observe($("go"));
 const DIAS=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
 function renderHours(){
   $("hoursList").innerHTML=[1,2,3,4,5,6,0].map(d=>{const h=HORARIO.semana[d];
@@ -127,7 +148,11 @@ const api=async(path,opts={})=>{
 };
 const ADMIN={pass:null};
 async function loadBusy(){
-  try{const [b,h]=await Promise.all([api("ocupado"),api("horario")]);BUSY=b;if(h&&h.semana)HORARIO=h;renderHours();renderPanel()}catch{}
+  try{const [b,h]=await Promise.all([api("ocupado"),api("horario")]);BUSY=b;
+    if(h&&h.semana){HORARIO=h;FERIADOS=Object.fromEntries((h.feriados||[]).map(f=>[f.date,f.nombre]));
+      const off=new Set(h.off||[]), changed=[...off].join()!==[...OFF].join(); OFF=off;
+      if(changed){state.sel=state.sel.filter(id=>!OFF.has(id));renderTabs();renderMenu()}}
+    renderHours();renderPanel()}catch{}
 }
 
 async function reservar(btn){
@@ -141,7 +166,7 @@ async function reservar(btn){
     const {total}=totals(), dep=deposit(total), msg=buildMsg(cita.id);
     const wa=`https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
     $("confirm").innerHTML=`<div class="confirm"><h4>¡Tu cita está apartada!</h4>
-      <p style="margin:0;font-size:14px">Queda confirmada cuando Darleny reciba ${dep.amt===total?"el pago completo":"el depósito"} de <strong>${money(dep.amt)}</strong>. Haz la transferencia y envía el comprobante por WhatsApp con este mensaje.</p>
+      <p style="margin:0;font-size:14px">Queda confirmada cuando recibamos ${dep.amt===total?"el pago completo":"el depósito"} de <strong>${money(dep.amt)}</strong>. Haz la transferencia y envía el comprobante por WhatsApp con este mensaje.</p>
       <div class="payMini">${payCards()}</div>
       <pre id="msg">${esc(msg)}</pre>
       <div class="row" style="margin-top:8px"><a class="btn2" href="${wa}" target="_blank" rel="noopener">Enviar comprobante por WhatsApp</a><button class="btn2" id="copy">Copiar mensaje</button></div></div>`;
@@ -251,8 +276,8 @@ function renderAgenda(){
     if(x.date!==last){html+=`<div class="agDay">${longDate(x.date)}${x.date===t?" · hoy":""}</div>`;last=x.date}
     const sure=AG.sure===x.id, first=(x.name||"").split(" ")[0];
     const cuando=`el ${longDate(x.date)} a las ${to12(x.time)}`;
-    const wa=x.status==="pendiente"?waLink(x.phone,`Hola ${first}, recibí tu solicitud de cita en Darleny Aesthetic Studio para ${cuando} (${x.servicesText}). Para confirmarla, envía ${(+x.deposit||0)>=(+x.total||0)?"el pago":"el depósito"} de ${money(+x.deposit||0)} a una de estas cuentas y mándame el comprobante por aquí:\n\n${bankText()}`)
-      :x.status==="confirmada"?waLink(x.phone,`Hola ${first}, recibí tu ${(+x.deposit||0)>=(+x.total||0)?"pago":"depósito"} de ${money(+x.deposit||0)}. Tu cita en Darleny Aesthetic Studio queda confirmada para ${cuando}. Restante a pagar ese día: ${money((+x.total||0)-(+x.deposit||0))}. Recuerda que para cambiar la fecha debes avisar con 24 horas de anticipación.`)
+    const wa=x.status==="pendiente"?waLink(x.phone,`Hola ${first}, recibí tu solicitud de cita en Serenza Studio para ${cuando} (${x.servicesText}). Para confirmarla, envía ${(+x.deposit||0)>=(+x.total||0)?"el pago":"el depósito"} de ${money(+x.deposit||0)} a una de estas cuentas y mándame el comprobante por aquí:\n\n${bankText()}`)
+      :x.status==="confirmada"?waLink(x.phone,`Hola ${first}, recibí tu ${(+x.deposit||0)>=(+x.total||0)?"pago":"depósito"} de ${money(+x.deposit||0)}. Tu cita en Serenza Studio queda confirmada para ${cuando}. Restante a pagar ese día: ${money((+x.total||0)-(+x.deposit||0))}. Recuerda que para cambiar la fecha debes avisar con 24 horas de anticipación.`)
       :waLink(x.phone);
     const waLabel=x.status==="pendiente"?"Pedir depósito":x.status==="confirmada"?"Enviar confirmación":"WhatsApp";
     const btn=(st,l,cls="")=>`<button class="${cls}" data-st="${st}" data-cita="${x.id}">${l}</button>`;
@@ -345,7 +370,31 @@ function renderHorarioAdmin(){
   const list=[...HADMIN.bloqueos].sort((a,b)=>(a.date+(a.from||"")).localeCompare(b.date+(b.from||"")));
   $("bqList").innerHTML=list.length?list.map(b=>`<li><span><strong>${shortDate(b.date)}</strong> · ${b.from?`${to12(b.from)} – ${to12(b.to)}`:"Todo el día"}${b.nota?` · ${esc(b.nota)}`:""}</span><button class="linkBtn" data-bq="${b.id}">Quitar</button></li>`).join("")
     :`<li class="empty">No tienes horas bloqueadas.</li>`;
+  const fer=HADMIN.feriados||[];
+  $("ferList").innerHTML=fer.length?fer.map(f=>`<li><span><strong>${shortDate(f.date)}</strong> · ${esc(f.nombre)} <span class="st">· ${f.abierto?"Abierto, se puede reservar":"Bloqueado"}</span></span>
+    <button class="linkBtn" data-fer="${f.date}" data-abrir="${f.abierto?0:1}">${f.abierto?"Volver a bloquear":"Abrir este día"}</button></li>`).join("")
+    :`<li class="empty">No hay feriados en los próximos meses.</li>`;
+  renderSvcAdmin();
 }
+// ===== Mis servicios (disponibles / no disponibles) =====
+function renderSvcAdmin(){
+  const off=new Set(HADMIN.off||[]);
+  $("svcAdmin").innerHTML=MENU.map(c=>`<h5>${esc((CAT_UI[c.id]||[,c.t])[1])}</h5>`+c.groups.flatMap(([,l])=>l).map(r=>
+    `<label><input type="checkbox" data-svc="${r[0]}" ${off.has(r[0])?"":"checked"}> ${esc(r[1])}</label>`).join("")).join("");
+}
+function svcMsg(t){$("svcMsg").hidden=!t;$("svcMsg").textContent=t||""}
+$("svcSave").addEventListener("click",async()=>{
+  const off=[...$("svcAdmin").querySelectorAll("input[data-svc]")].filter(i=>!i.checked).map(i=>i.dataset.svc);
+  $("svcSave").disabled=true;
+  try{await api("admin/servicios",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({off})});
+    HADMIN.off=off;svcMsg(off.length?`Guardado. ${off.length} servicio${off.length>1?"s":""} marcado${off.length>1?"s":""} como no disponible${off.length>1?"s":""}.`:"Guardado. Todos los servicios están disponibles.");loadBusy()}
+  catch(e){svcMsg(e.message)}
+  $("svcSave").disabled=false;
+});
+$("ferList").addEventListener("click",async e=>{const b=e.target.closest("[data-fer]");if(!b)return;b.disabled=true;
+  try{await api("admin/feriados/"+b.dataset.fer,{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({abierto:b.dataset.abrir==="1"})});
+    hMsg(b.dataset.abrir==="1"?"Listo, ese feriado quedó abierto para reservas.":"Listo, ese feriado volvió a quedar bloqueado.");await loadHorarioAdmin();loadBusy()}
+  catch(err){hMsg(err.message);b.disabled=false}});
 async function loadHorarioAdmin(){try{HADMIN=await api("admin/horario");renderHorarioAdmin()}catch(e){hMsg(e.message)}}
 $("hrWeek").addEventListener("change",e=>{const m=e.target.id.match(/^hrOn(\d)$/);if(m){$("hrA"+m[1]).disabled=$("hrB"+m[1]).disabled=!e.target.checked}});
 $("hrSave").addEventListener("click",async()=>{
@@ -372,14 +421,21 @@ const fmtCuenta=c=>c.replace(/(\d{3})(?=\d)/g,"$1 ");
 function payCards(){
   return CONFIG.bancos.map(b=>`<div class="bank"><div><div class="bankName">${esc(b.banco)}</div><div class="bankType">Cuenta ${esc(b.tipo.toLowerCase())}</div>
     <div class="bankNum num">${fmtCuenta(b.cuenta)}</div></div><button class="copyBtn" data-copy="${b.cuenta}">Copiar</button></div>`).join("")+
-    `<div class="bank holder"><div><div class="bankType">Titular</div><div class="bankName">${esc(CONFIG.titular.nombre)}</div>
-    <div class="bankType num">Cédula ${CONFIG.titular.cedula}</div></div><button class="copyBtn" data-copy="${CONFIG.titular.cedula}">Copiar cédula</button></div>`;
+    `<div class="bank holder"><div><div class="bankType">Titular</div><div class="bankName">${esc(CONFIG.titular.nombre)}</div></div>
+    <button class="copyBtn" data-copy="${esc(CONFIG.titular.nombre)}">Copiar nombre</button></div>`;
 }
 $("payCards").innerHTML=payCards();
-$("payWa").href=`https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent("Hola Darleny, te envío el comprobante de mi depósito.")}`;
+$("payWa").href=`https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent("Hola Serenza Studio, te envío el comprobante de mi depósito.")}`;
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-copy]"); if(!b) return;
   const v=b.dataset.copy, done=()=>{const t=b.textContent;b.textContent="Copiado ✓";setTimeout(()=>b.textContent=t,1800)};
   if(navigator.clipboard?.writeText) navigator.clipboard.writeText(v).then(done).catch(()=>prompt("Copia este número:",v));
   else prompt("Copia este número:",v);
 });
+
+// ===== Animación al bajar: las secciones aparecen suavemente =====
+if("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches){
+  document.documentElement.classList.add("js");
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}}),{rootMargin:"0px 0px -8% 0px"});
+  document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
+}

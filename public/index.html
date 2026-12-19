@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Darleny Aesthetic Studio</title>
-<meta name="description" content="Darleny Aesthetic Studio: cejas, pestañas, micropigmentación y depilación. Reserva tu cita en línea.">
-<meta property="og:title" content="Darleny Aesthetic Studio">
+<title>Serenza Studio</title>
+<meta name="description" content="Serenza Studio: cejas, pestañas, micropigmentación y depilación. Reserva tu cita en línea.">
+<meta property="og:title" content="Serenza Studio">
 <meta property="og:description" content="Cejas · Pestañas · Micropigmentación · Depilación. Reserva tu cita.">
-<meta property="og:image" content="/logo.jpg">
-<link rel="icon" href="/logo.jpg">
+<meta property="og:image" content="/og.jpg">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<meta name="theme-color" content="#FAEECE">
 <style>body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
 </head>
 <body>
@@ -18,26 +20,28 @@
 <style>
 /* Layout: single column menu on the left, sticky "tu cita" panel on the right (stacks on phone, with a bottom bar) */
 :root{
-  /* Cream plaque page, gold leaf accents, a soft blush wash; the logo sits on its own black band */
-  --bg:#f8f1e6; --surface:#fffaf3; --ink:#2b2017; --muted:#7f6c58; --line:#eadcc6;
-  --accent:#9c7428; --accent-ink:#fffaf3; --accent-soft:#aaad7c; --olive-ink:#2b2a17; --gold:#c9a24e; --ok:#2f7350; --warn:#a2600c;
+  /* Paleta "Earthy Harmony" del logo de Serenza: verde musgo, verde Pakistán, ojo de tigre y crema vainilla */
+  --bg:#fbf6ea; --surface:#fffdf7; --ink:#283618; --muted:#676b4f; --line:#e7ddc2;
+  --accent:#606c38; --accent-ink:#fffdf7; --accent-soft:#aaad7c; --olive-ink:#283618; --gold:#bc6c25; --cream:#faeece; --ok:#3d6b2f; --warn:#a2560c;
   --display:"Cormorant Garamond", "Didot", Georgia, serif;
   --label:"Josefin Sans", "Futura", system-ui, sans-serif;
   --body:"Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme:light;
 }
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
+body{overflow-x:clip;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.5}
 .wrap{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .num{font-variant-numeric:tabular-nums}
 
-header.hero{--ink:#f4ead7;--muted:#c9b797;--accent:#d6ae5c;--accent-ink:#1a1209;color:var(--ink);background:#000;box-shadow:0 0 0 100vmax #000;clip-path:inset(0 -100vmax);padding-block:28px 36px;display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:32px;align-items:center}
+header.hero{color:var(--ink);background:var(--cream);box-shadow:0 0 0 100vmax var(--cream);clip-path:inset(0 -100vmax);padding-block:36px 44px;display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:44px;align-items:center;position:relative}
+header.hero::before{content:"";position:absolute;top:-40%;right:0;width:min(520px,80vw);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(188,108,37,.16),transparent 65%);pointer-events:none}
 @media (max-width:760px){header.hero{grid-template-columns:minmax(0,1fr);text-align:center;justify-items:center}}
-.logo{width:100%;max-width:420px;height:auto;display:block}
+.logo{width:100%;max-width:340px;height:auto;display:block}
+@media (max-width:760px){.logo{max-width:250px}}
 .brand{font-family:var(--display);font-weight:500;font-size:clamp(30px,5vw,46px);line-height:1.1;margin:0;text-wrap:balance}
-.cats{margin:12px 0 0;color:var(--accent);letter-spacing:.22em;text-transform:uppercase;font-size:12px;font-family:var(--label)}
+.cats{margin:12px 0 0;color:var(--gold);letter-spacing:.22em;text-transform:uppercase;font-size:12px;font-family:var(--label)}
 .lead{max-width:52ch;color:var(--muted);margin:14px 0 0;font-size:16px}
 .heroCtas{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
 @media (max-width:760px){.heroCtas{justify-content:center}}
@@ -51,6 +55,16 @@ nav.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
 .tab{border:1px solid var(--line);background:transparent;border-radius:999px;padding:7px 14px;font-size:13px}
 .tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 
+/* Categorías como tarjetas; el menú muestra una categoría a la vez con animación */
+.catCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:10px;margin-bottom:26px}
+@media (max-width:640px){.catCards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;margin-inline:-16px;padding-inline:16px;scroll-padding-inline:16px}.catCard{flex:0 0 46%;scroll-snap-align:start}}
+.catCard{position:relative;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:16px;padding:14px 14px 12px;display:flex;flex-direction:column;gap:2px;min-height:112px;overflow:hidden}
+.catCard .ic{font-size:20px;line-height:1;color:var(--gold)}
+.catCard .ct{font-family:var(--display);font-size:19px;font-weight:600;line-height:1.1;margin-top:6px;hyphens:manual}
+.catCard .cs{font-size:12px;color:var(--muted);margin-top:auto}
+.catCard[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:0 14px 26px -16px rgba(40,54,24,.7)}
+.catCard[aria-pressed="true"] .cs,.catCard[aria-pressed="true"] .ic{color:var(--cream)}
+.catCard.off{opacity:.6}
 section.cat{margin-bottom:40px}
 .cat h2{font-family:var(--display);font-weight:500;font-size:34px;color:var(--ink);margin:0;text-wrap:balance}
 .cat h2::after{content:"";display:block;width:56px;height:1px;background:var(--gold);margin-top:8px}
@@ -64,11 +78,20 @@ section.cat{margin-bottom:40px}
 .add{border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:999px;width:34px;height:34px;font-size:18px;line-height:1;display:grid;place-items:center}
 .add[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .add:disabled{opacity:.35;cursor:not-allowed}
+.svc.off .n,.svc.off .d{opacity:.55}
+.offTag{font-family:var(--label);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--warn);border:1px solid currentColor;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.svcAdmin{columns:3 220px;column-gap:24px;margin-top:6px}
+.svcAdmin label{break-inside:avoid;padding:2px 0}
+.svcAdmin h5{break-after:avoid;margin:12px 0 2px;font-family:var(--label);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.svcAdmin label{display:flex;gap:8px;align-items:center;margin:0;color:var(--ink);font-size:14px}
+.svcAdmin label input{width:auto;margin:0}
+.ferList li .st{font-size:12px;color:var(--muted)}
+.day small{display:block;font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--gold)}
 .note,.wax,.agAdd,.gAdmin{--muted:#3d3a22;--accent:#3f3d16;--line:#c9caa4;color:var(--olive-ink)}
 .note{font-size:13px;background:var(--accent-soft);padding:12px 14px;border-radius:10px;margin-top:14px}
 .note ul{margin:6px 0 0;padding-left:18px}
 
-aside.panel{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);background:var(--surface);border:1px solid #e3cf9f;box-shadow:0 10px 30px -18px rgba(120,80,30,.35);border-radius:16px;padding:20px}
+aside.panel{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);background:var(--surface);border:1px solid #dcd2ad;box-shadow:0 14px 34px -20px rgba(40,54,24,.4);border-radius:16px;padding:20px}
 @media (max-width:900px){aside.panel{position:static}}
 .panel h2{font-family:var(--display);font-weight:500;font-size:30px;margin:0 0 4px}
 .step{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
@@ -130,7 +153,7 @@ input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px s
 .payIntro{max-width:62ch;color:var(--muted);margin:0 0 16px}
 .payGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;max-width:980px}
 .bank{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-.bank.holder{background:#eeefe2;border-color:#d3d4b4}
+.bank.holder{background:#eef0e2;border-color:#d3d6b4}
 .bankName{font-weight:600}
 .bankType{font-size:12px;color:var(--muted)}
 .bankNum{font-size:20px;letter-spacing:.04em;margin-top:2px;user-select:all}
@@ -215,15 +238,32 @@ input[type=file]{padding:7px}
   .bar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);color:var(--ink);border-top:1px solid var(--accent);
   padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
   .bar[hidden]{display:none!important}
+  /* En las vistas previas de Netlify su barra de herramientas ocupa el fondo de la pantalla */
+  .preview .bar{bottom:calc(64px + env(safe-area-inset-bottom,0px));border:1px solid var(--accent);border-radius:14px;left:10px;right:10px;padding-bottom:12px;box-shadow:0 10px 30px -12px rgba(40,54,24,.5)}
   .bar button{background:var(--accent);color:var(--accent-ink);border:0;border-radius:10px;padding:9px 14px;font-weight:600}
 }
-@media (prefers-reduced-motion:no-preference){.add,.slot,.day,.tab{transition:background .15s,color .15s}}
+@media (prefers-reduced-motion:no-preference){
+  .add,.slot,.day,.tab{transition:background .15s,color .15s,transform .15s}
+  .catCard{transition:background .25s,color .25s,transform .25s,box-shadow .25s}
+  .catCard:hover{transform:translateY(-3px)}
+  .add:active,.slot:active,.day:active{transform:scale(.92)}
+  .add[aria-pressed="true"]{animation:pop .3s ease}
+  @keyframes pop{50%{transform:scale(1.18)}}
+  .anim .cat h2,.anim .cat .intro,.anim .cat h3,.anim .svc,.anim .note{animation:rise .45s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0) * 35ms)}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}}
+  .hero .logo{animation:logoIn .9s cubic-bezier(.2,.7,.2,1) both}
+  .hero > div{animation:rise .8s .15s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes logoIn{from{opacity:0;transform:scale(.92) rotate(-2deg)}}
+  .js .reveal{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}
+  .js .reveal.in{opacity:1;transform:none}
+  .confirm{animation:rise .4s ease both}
+}
 </style>
 
 <header class="hero wrap">
-  <img class="logo" src="logo.jpg" alt="Darleny Aesthetic Studio" width="800" height="705">
+  <img class="logo" src="logo.webp" alt="Serenza Studio" width="822" height="728">
   <div>
-    <h1 class="brand">Darleny Aesthetic Studio</h1>
+    <h1 class="brand">Serenza Studio</h1>
     <p class="cats">Cejas · Pestañas · Micropigmentación · Depilación</p>
     <p class="lead">Servicios de belleza personalizados para realzar tus facciones y resaltar tu mirada. Elige tus servicios, escoge día y hora, y confirma tu cita con el depósito.</p>
     <div class="heroCtas"><a class="pill solid" href="#reservar">Reservar cita</a><a class="pill" href="#trabajos">Ver trabajos</a><a class="pill" href="#agenda" id="heroAgenda" hidden>Mi agenda</a></div>
@@ -231,7 +271,7 @@ input[type=file]{padding:7px}
 </header>
 
 <section class="agenda wrap" id="login" hidden>
-  <div class="agHead"><h2>Acceso para Darleny</h2><p>Entra para ver tu agenda y subir fotos.</p></div>
+  <div class="agHead"><h2>Acceso privado</h2><p>Entra para ver tu agenda y subir fotos.</p></div>
   <form id="lForm" class="loginForm">
     <label for="lPass">Contraseña<input id="lPass" type="password" autocomplete="current-password"></label>
     <button class="gBtn" type="submit">Entrar</button>
@@ -247,7 +287,7 @@ input[type=file]{padding:7px}
   <details class="agAdd" id="agAdd">
     <summary>Agregar cita</summary>
     <label for="aPaste">Pega aquí el mensaje de WhatsApp de la clienta y toca "Leer mensaje", o llena los datos a mano</label>
-    <textarea id="aPaste" rows="4" placeholder="Hola Darleny Aesthetic Studio, quiero reservar una cita: …"></textarea>
+    <textarea id="aPaste" rows="4" placeholder="Hola Serenza Studio, quiero reservar una cita: …"></textarea>
     <div class="row" style="margin-top:8px"><button class="btn2" id="aParse" style="flex:0 1 auto">Leer mensaje</button></div>
     <div class="agForm">
       <label for="aName">Nombre<input id="aName"></label>
@@ -262,6 +302,13 @@ input[type=file]{padding:7px}
     <p class="rule" id="aDep"></p>
     <button class="gBtn" id="aSave" style="margin-top:8px">Guardar cita</button>
     <p class="gStatus" id="aMsg" hidden></p>
+  </details>
+  <details class="agAdd" id="svcBox">
+    <summary>Mis servicios</summary>
+    <p class="rule">Desmarca los servicios que no estás ofreciendo por ahora. Las clientas los verán como "No disponible" y no podrán reservarlos.</p>
+    <div id="svcAdmin" class="svcAdmin"></div>
+    <button class="gBtn" id="svcSave" style="margin-top:10px">Guardar servicios</button>
+    <p class="gStatus" id="svcMsg" hidden></p>
   </details>
   <details class="agAdd" id="hrBox">
     <summary>Mi horario</summary>
@@ -279,13 +326,16 @@ input[type=file]{padding:7px}
     </div>
     <button class="gBtn" id="bqAdd" style="margin-top:8px">Bloquear</button>
     <ul class="bqList" id="bqList"></ul>
+    <h4 class="hrTitle">Días feriados</h4>
+    <p class="rule">Los feriados se bloquean solos. Si quieres trabajar uno, tócalo en "Abrir este día".</p>
+    <ul class="bqList ferList" id="ferList"></ul>
     <p class="gStatus" id="hMsg" hidden></p>
   </details>
 </section>
 
 <main class="wrap layout" id="reservar">
   <div>
-    <nav class="tabs" id="tabs" aria-label="Categorías"></nav>
+    <nav class="catCards" id="tabs" aria-label="Categorías de servicios"></nav>
     <div id="menu"></div>
   </div>
 
@@ -306,7 +356,7 @@ input[type=file]{padding:7px}
       <p class="rule" id="durNote"></p>
     </div>
     <div class="step">
-      <h4>4 · Tus datos</h4>
+      <h4 id="datosStep">4 · Tus datos</h4>
       <label for="fName">Nombre</label>
       <input id="fName" autocomplete="name" placeholder="Ej. María Pérez">
       <label for="fPhone">WhatsApp</label>
@@ -328,7 +378,7 @@ input[type=file]{padding:7px}
   </aside>
 </main>
 
-<section class="gallery wrap" id="trabajos">
+<section class="gallery wrap reveal" id="trabajos">
   <h2>Trabajos realizados</h2>
   <p class="intro">Resultados reales de cejas, pestañas, micropigmentación y depilación hechos en el estudio.</p>
   <div class="gAdmin" id="galAdmin" hidden>
@@ -346,12 +396,12 @@ input[type=file]{padding:7px}
   <div id="gal"></div>
 </section>
 
-<section class="policy wrap" id="horario">
+<section class="policy wrap reveal" id="horario">
   <h2>Horario</h2>
   <dl class="hours num" id="hoursList"></dl>
 </section>
 
-<section class="policy wrap" id="pagos">
+<section class="policy wrap reveal" id="pagos">
   <h2>Pagos y depósitos</h2>
   <p class="payIntro">Haz tu depósito o transferencia a cualquiera de estas cuentas y envía el comprobante por WhatsApp para confirmar tu cita.</p>
   <div class="payGrid" id="payCards"></div>
@@ -360,10 +410,10 @@ input[type=file]{padding:7px}
     <li><strong>Desde otro banco:</strong> si pagas desde una entidad bancaria diferente, elige la opción <em>Pago al Instante</em> para agilizar la transferencia.</li>
   </ul>
   <a class="pill solid" id="payWa" href="https://wa.me/18293433772" target="_blank" rel="noopener">Enviar comprobante · 829-343-3772</a>
-  <p class="rule" style="margin-top:14px">Gracias por elegir Darleny Aesthetic. 🤍✨</p>
+  <p class="rule" style="margin-top:14px">Gracias por elegir Serenza Studio. 🤍✨</p>
 </section>
 
-<section class="policy wrap" id="politica">
+<section class="policy wrap reveal" id="politica">
   <h2>Política de reservas y cancelaciones</h2>
   <div class="tiers">
     <div class="tier"><div class="t">Servicios de más de RD$1,000</div><div class="v">Depósito RD$1,000</div></div>
@@ -382,9 +432,9 @@ input[type=file]{padding:7px}
   <p class="rule" style="margin-top:14px">Gracias por tu comprensión y por respetar el tiempo reservado especialmente para ti.</p>
 </section>
 
-<footer class="wrap">Tu belleza merece atención personalizada y un servicio realizado con dedicación. · Darleny Aesthetic Studio · <button class="linkBtn" id="openLogin">Acceso</button> · WhatsApp <a href="https://wa.me/18293433772" target="_blank" rel="noopener" style="color:var(--accent)">829-343-3772</a></footer>
+<footer class="wrap">Tu belleza merece atención personalizada y un servicio realizado con dedicación. · Serenza Studio · <button class="linkBtn" id="openLogin">Acceso</button> · WhatsApp <a href="https://wa.me/18293433772" target="_blank" rel="noopener" style="color:var(--accent)">829-343-3772</a></footer>
 
-<div class="bar" id="bar" hidden><span id="barTxt"></span><button id="barBtn">Ver mi cita</button></div>
+<div class="bar" id="bar" hidden><span id="barTxt"></span><button id="barBtn">Hacer mi cita</button></div>
 
 <script type="module" src="/app.mjs"></script>
 </body>

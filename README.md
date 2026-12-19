@@ -1,4 +1,4 @@
-# Darleny Aesthetic Studio
+# Serenza Studio
 
 Web con menú de servicios, reservas en línea, agenda privada y galería de trabajos.
 
@@ -28,3 +28,8 @@ Todo está en `public/datos.mjs`. Al guardar el cambio en GitHub, Netlify public
 npm install
 npm run dev        # http://localhost:8888, contraseña "prueba"
 ```
+
+## Servicios disponibles y feriados
+
+- En **Mi agenda → Mis servicios**, Darleny desmarca los servicios que no ofrece por ahora; salen como "No disponible".
+- Los feriados de República Dominicana se bloquean solos (`feriadosDelAno` en `public/datos.mjs`). En **Mi horario → Días feriados** puede abrir uno para trabajar. Si el Ministerio de Trabajo publica fechas distintas para un año, se corrigen en `FERIADOS_FIJOS`.
