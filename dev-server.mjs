@@ -11,7 +11,7 @@ globalThis.Netlify = { env: { get: (k) => process.env[k] } };
 process.env.ADMIN_PASSWORD ??= "prueba";
 const { default: api } = await import("./netlify/functions/api.mjs");
 
-const TYPES = { ".html": "text/html", ".mjs": "text/javascript", ".js": "text/javascript", ".jpg": "image/jpeg", ".css": "text/css" };
+const TYPES = { ".html": "text/html", ".mjs": "text/javascript", ".js": "text/javascript", ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".css": "text/css" };
 http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   if (url.pathname.startsWith("/api/")) {
