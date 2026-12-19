@@ -52,7 +52,8 @@ const key = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-$
 let BUSY=[];
 // La barra de abajo se esconde cuando el panel "Tu cita" ya está en pantalla, para no tapar sus botones
 let PANEL_VISIBLE=false;
-if(/^deploy-preview-|--/.test(location.hostname)) document.documentElement.classList.add("preview"); // horarios ocupados {date,time,mins}, de la agenda
+// En *.netlify.app Netlify pone su insignia "Powered by Netlify" abajo; la barra sube para no quedar tapada
+if(/\.netlify\.app$/.test(location.hostname)) document.documentElement.classList.add("preview");
 const toMin = t => {const [h,m]=t.split(":").map(Number);return h*60+m};
 const hh = n => String(n).padStart(2,"0");
 // Horario semanal y horas bloqueadas; el servidor manda el que Darleny tenga guardado
